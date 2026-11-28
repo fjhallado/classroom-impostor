@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#0b152a">
+ <meta name="author" content="Francisco José Hallado Fernández">
+ <meta name="description" content="Juego multijugador de cálculo mental. Resuelve operaciones para avanzar por la pista.">
+ <title>Carrera de Cerebros · Mi Aula Digital</title>
+ <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
+ <link rel="stylesheet" href="/carrera.css?v=1">
+ <script src="/socket.io/socket.io.js" defer></script>
+ <script src="/carrera-ui.js?v=1" defer></script>
+</head>
+<body>
+<script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.158" data-seccion="laboratorio" data-solo-ventana></script>
+<main class="race-shell">
+ <div class="connection-line">
+  <span id="connection" role="status">Conectando al servidor…</span>
+  <button id="retry" type="button" class="button quiet" hidden>Reintentar conexión</button>
+ </div>
+
+ <div id="entry">
+  <section class="race-cover" aria-labelledby="race-title">
+   <div class="race-intro">
+    <a href="https://www.miauladigital.es/laboratorios/matematicas.html" class="subject-back">Laboratorio de Matemáticas</a>
+    <h1 id="race-title">Carrera de <span>Cerebros</span></h1>
+    <p>Resuelve operaciones de cálculo mental. Cada acierto mueve tu cerebro una posición. Gana quien llegue primero a la meta.</p>
+   </div>
+   <div class="cover-tracks" aria-hidden="true">
+    <div class="cover-track"><span>🧠</span></div>
+    <div class="cover-track"><span>🧠</span></div>
+    <div class="cover-track"><span>🧠</span></div>
+   </div>
+  </section>
+  <div class="entry-panels">
+   <section class="panel" aria-labelledby="join-heading">
+    <h2 id="join-heading">Unirse a una carrera</h2>
+    <form id="join-form">
+     <div class="join-fields">
+      <label>Código de sala <input id="room-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 cifras" required></label>
+      <label>Nombre o alias <input id="nickname" autocomplete="off" maxlength="24" required></label>
+     </div>
+     <button class="button primary" id="join" type="submit" disabled>Unirme</button>
+    </form>
+   </section>
+   <section class="panel" aria-labelledby="create-heading">
+    <h2 id="create-heading">Crear sala para la clase</h2>
+    <p>Elige las operaciones, el nivel y cuántos aciertos hacen falta para llegar a la meta.</p>
+    <button class="button accent" id="create" type="button" disabled>Configurar carrera</button>
+   </section>
+  </div>
+  <p id="entry-message" class="message" role="status"></p>
+ </div>
+
+ <section id="teacher" class="panel teacher-panel" aria-labelledby="teacher-title" hidden>
+  <div class="track-heading">
+   <div>
+    <h1 id="teacher-title">Carrera de Cerebros</h1>
+    <p id="teacher-caption" class="track-caption"></p>
+   </div>
+   <div class="room-number"><span>Sala</span><strong id="teacher-code"></strong></div>
+  </div>
+  <div class="teacher-actions">
+   <button class="button primary" id="start" type="button">Iniciar carrera</button>
+   <button class="button accent" id="again" type="button" hidden>Configurar nueva carrera</button>
+   <button class="button quiet" id="share" type="button">Copiar enlace para alumnos</button>
+   <button class="button quiet" id="project" type="button">Pantalla completa</button>
+   <button class="button quiet" id="finish" type="button" hidden>Finalizar carrera</button>
+   <button class="button quiet" id="leave-host" type="button">Cerrar sala</button>
+  </div>
+  <label id="share-fallback" class="share-field" hidden>Enlace para alumnos
+   <input id="share-input" type="url" readonly>
+  </label>
+  <p id="teacher-message" class="message" role="status"></p>
+  <div id="winner" class="race-winner" role="status" hidden></div>
+  <p id="empty-lanes" class="waiting-note">Comparte el código de sala. Las pistas aparecerán al unirse los participantes.</p>
+  <ul id="lanes" class="lanes" aria-label="Progreso de los participantes"></ul>
+ </section>
+
+ <section id="student" class="panel student-panel" aria-labelledby="student-title" hidden>
+  <div class="track-heading">
+   <div>
+    <h1 id="student-title">Carrera de Cerebros</h1>
+    <p id="student-name" class="track-caption"></p>
+   </div>
+   <button class="button quiet" id="leave-player" type="button">Salir de la sala</button>
+  </div>
+  <div id="student-track"></div>
+  <div id="student-task" class="question-area" hidden>
+   <p id="question-number" class="question-number"></p>
+   <p id="question" class="question" tabindex="-1"></p>
+   <form id="numeric-form">
+    <label class="answer-label" for="answer">Tu respuesta</label>
+    <div class="answer-row">
+     <input id="answer" autocomplete="off" autocapitalize="off" maxlength="32" spellcheck="false" required aria-describedby="answer-hint">
+     <button type="submit" id="send-answer" class="button primary">Responder</button>
+    </div>
+    <p id="answer-hint" class="answer-hint">Puedes escribir un entero, una fracción como 1/2 o un decimal exacto.</p>
+   </form>
+   <div id="choice" class="choice-row" hidden>
+    <button type="button" class="button primary" data-choice="si">Sí</button>
+    <button type="button" class="button quiet" data-choice="no">No</button>
+   </div>
+  </div>
+  <p id="student-stage" class="waiting-note" role="status"></p>
+  <p id="student-message" class="message" role="status"></p>
+ </section>
+</main>
+
+<dialog id="settings" aria-labelledby="settings-title">
+ <form id="settings-form">
+  <h2 id="settings-title">Configurar carrera</h2>
+  <div class="setting-fields">
+   <label>Dificultad <select name="level"><option value="1">Fácil</option><option value="2" selected>Intermedio</option><option value="3">Difícil</option></select></label>
+   <label>Longitud <select name="length"><option value="10">10 preguntas</option><option value="20">20 preguntas</option><option value="30">30 preguntas</option></select></label>
+  </div>
+  <fieldset>
+   <legend>Operaciones y preguntas</legend>
+   <div class="topic-choices">
+    <label><input type="checkbox" name="topics" value="combinadas" checked> Operaciones combinadas</label>
+    <label><input type="checkbox" name="topics" value="naturales" checked> Números naturales</label>
+    <label><input type="checkbox" name="topics" value="enteros" checked> Números enteros</label>
+    <label><input type="checkbox" name="topics" value="fracciones"> Fracciones</label>
+    <label><input type="checkbox" name="topics" value="potencias"> Potencias</label>
+    <label><input type="checkbox" name="topics" value="raices"> Raíces</label>
+    <label><input type="checkbox" name="topics" value="primos"> Números primos</label>
+    <label><input type="checkbox" name="topics" value="divisibilidad"> Divisibilidad</label>
+    <label><input type="checkbox" name="topics" value="multiplos"> Múltiplos</label>
+   </div>
+  </fieldset>
+  <p id="settings-message" class="message" role="alert"></p>
+  <div class="dialog-actions">
+   <button class="button quiet" id="cancel-settings" type="button">Cancelar</button>
+   <button class="button primary" id="save-settings" type="submit">Crear sala</button>
+  </div>
+ </form>
+</dialog>
+<footer class="race-shell race-footer">Mi Aula Digital · Creada por Francisco José Hallado Fernández</footer>
+</body>
+</html>
