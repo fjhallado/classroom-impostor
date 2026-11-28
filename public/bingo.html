@@ -7,7 +7,7 @@
  <meta name="theme-color" content="#0d1830">
  <link rel="stylesheet" href="/bingo.css?v=3">
  <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
- <link rel="stylesheet" href="/avatares-juegos.css?v=1">
+ <link rel="stylesheet" href="/avatares-juegos.css?v=2">
 </head>
 <body>
 <script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
@@ -42,7 +42,7 @@
    </div>
    <fieldset class="avatar-picker">
     <legend>Elige tu avatar</legend>
-    <div id="avatars" class="avatar-grid"></div>
+    <div id="avatars"></div>
    </fieldset>
    <button type="button" class="primary" id="join" disabled>Unirme</button>
   </section>
@@ -120,7 +120,7 @@
 <footer class="shell site-credit">Mi Aula Digital · Creada por Francisco José Hallado Fernández</footer>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/sonido-juegos.js?v=2"></script>
-<script src="/avatares-juegos.js?v=1"></script>
+<script src="/avatares-juegos.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id);
 const say=text=>{$('status').textContent=text};
