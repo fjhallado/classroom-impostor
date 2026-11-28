@@ -22,7 +22,10 @@ module.exports=function registerRace(io){
  const emit=(id,event,value)=>{if(id)namespace.to(id).emit(event,value);};
 
  function base(room){
-  return {code:room.code,phase:room.phase,round:room.round,...room.config,winner:room.winner};
+  const podium=room.phase==='finished'?[...room.players.values()]
+   .filter(player=>player.place&&player.place<=3)
+   .sort((a,b)=>a.place-b.place).map(({place,name,id})=>({place,name,id})):[];
+  return {code:room.code,phase:room.phase,round:room.round,...room.config,winner:room.winner,podium};
  }
 
  function hostState(room){

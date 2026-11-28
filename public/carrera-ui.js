@@ -4,12 +4,13 @@
  const settingsForm=$('settings-form');
  const settingsDialog=$('settings');
  const storageKey='mad-carrera-cerebros';
+ const audio=window.MADGameAudio?.mount($('sound'),'carrera');
  const levels=['','Fácil','Intermedio','Difícil'];
  const lanes=new Map();
  const choiceButtons=[...$('choice').querySelectorAll('button')];
  const fromLink=new URLSearchParams(location.search).get('sala');
  let session=null,state=null,busy=false,answerPending=false,retryUntil=0,retryTimer=null,studentLane=null;
- let questionKey='';
+ let questionKey='',podiumKey='',confettiTimer=null;
  let online=false;
  if(/^\d{6}$/.test(fromLink||''))$('room-code').value=fromLink;
  try{session=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
@@ -38,6 +39,7 @@
 
  function connection(text,connected,retry=false){
   online=connected;
+  audio?.mode(!connected?'finished':state?.phase||'lobby');
   $('connection').dataset.online=connected;
   $('connection').textContent=text;
   $('retry').hidden=!retry;
@@ -48,6 +50,9 @@
   remember(null);
   state=null;
   questionKey='';
+  podiumKey='';
+  clearTimeout(confettiTimer);
+  document.querySelector('.race-confetti')?.remove();
   retryUntil=0;
   clearTimeout(retryTimer);
   retryTimer=null;
@@ -133,6 +138,61 @@
   }
  }
 
+ function celebrate(){
+  audio?.play('victory');
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const confetti=document.createElement('div');
+  confetti.className='race-confetti';
+  confetti.setAttribute('aria-hidden','true');
+  const palette=['#ffd179','#7bdcff','#9cf0bb','#ff9cab','#c9abff'];
+  for(let i=0;i<54;i++){
+   const piece=document.createElement('span');
+   piece.style.setProperty('--piece-color',palette[i%palette.length]);
+   piece.style.setProperty('--start',Math.random()*100+'%');
+   piece.style.setProperty('--drift',(Math.random()*280-140)+'px');
+   piece.style.setProperty('--delay',Math.random()*.7+'s');
+   piece.style.setProperty('--duration',2.3+Math.random()*1.4+'s');
+   piece.style.setProperty('--rotation',(Math.random()*960-480)+'deg');
+   confetti.append(piece);
+  }
+  document.body.append(confetti);
+  confettiTimer=setTimeout(()=>confetti.remove(),4500);
+ }
+
+ function renderPodium(animate){
+  const podium=$('race-podium');
+  podium.hidden=state?.phase!=='finished';
+  if(podium.hidden)return;
+  const key=state.code+':'+state.round;
+  if(podiumKey===key)return;
+  podiumKey=key;
+  const ranking=state.podium;
+  const list=$('podium-places');
+  list.dataset.count=ranking.length;
+  list.replaceChildren();
+  for(const {place,name} of ranking){
+   const item=document.createElement('li');
+   item.dataset.place=place;
+   const medal=document.createElement('span');
+   medal.className='podium-medal';
+   medal.setAttribute('aria-hidden','true');
+   medal.textContent=['','🥇','🥈','🥉'][place];
+   const player=document.createElement('strong');
+   player.textContent=name;
+   const rank=document.createElement('span');
+   rank.className='podium-place';
+   rank.textContent=place+'.º puesto';
+   item.append(medal,player,rank);
+   list.append(item);
+  }
+  $('podium-empty').hidden=ranking.length>0;
+  if(animate&&ranking.length){
+   $('podium-title').focus({preventScroll:true});
+   podium.scrollIntoView({block:'start'});
+   celebrate();
+  }
+ }
+
  function renderStudent(){
   const {phase,code,id,name,correct,length,place,question,round,winner}=state;
   $('student-name').textContent=name+' · Sala '+code;
@@ -161,12 +221,13 @@
    :phase==='finished'?(winner?'Carrera finalizada. Ha ganado '+winner+'.':'El profesor ha finalizado la carrera.'):'';
  }
 
- function render(){
+ function render(animate=false){
   $('entry').hidden=!!state;
   $('teacher').hidden=state?.role!=='host';
   $('student').hidden=state?.role!=='player';
   if(state?.role==='host')renderTeacher();
   if(state?.role==='player')renderStudent();
+  renderPodium(animate);
   controls();
  }
 
@@ -254,8 +315,12 @@
   try{
    const result=await call('answer',{...attempt,value});
    if(!state||state.round!==attempt.round)return;
-   if(result.correct)message('student-message','¡Correcto!','success');
+   if(result.correct){
+    if(state.phase!=='finished')audio?.play('right');
+    message('student-message','¡Correcto!','success');
+   }
    else{
+    audio?.play('error');
     message('student-message','No es correcto. Prueba de nuevo.','error');
     retryUntil=Date.now()+result.retryAfter;
     clearTimeout(retryTimer);
@@ -288,14 +353,20 @@
  socket.on('connect_error',()=>connection('El servidor no responde todavía. Reintentando…',false,true));
  socket.on('disconnect',()=>connection('Conexión perdida. Reconectando…',false,true));
  socket.on('state',value=>{
+  const same=state?.code===value.code&&state.round===value.round;
+  const finished=same&&state.phase!=='finished'&&value.phase==='finished';
+  audio?.mode(value.phase);
+  if(same&&state.phase==='lobby'&&value.phase==='running')audio?.play('start');
   if(state&&state.round!==value.round){
    message('student-message');
    message('teacher-message');
    retryUntil=0;
    clearTimeout(retryTimer);
+   clearTimeout(confettiTimer);
+   document.querySelector('.race-confetti')?.remove();
   }
   state=value;
-  render();
+  render(finished);
  });
  socket.on('closed',text=>leaveView(text));
  render();

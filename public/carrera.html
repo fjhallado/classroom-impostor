@@ -8,16 +8,18 @@
  <meta name="description" content="Juego multijugador de cálculo mental. Resuelve operaciones para avanzar por la pista.">
  <title>Carrera de Cerebros · Mi Aula Digital</title>
  <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
- <link rel="stylesheet" href="/carrera.css?v=1">
+ <link rel="stylesheet" href="/carrera.css?v=2">
  <script src="/socket.io/socket.io.js" defer></script>
- <script src="/carrera-ui.js?v=1" defer></script>
+ <script src="/sonido-juegos.js?v=1" defer></script>
+ <script src="/carrera-ui.js?v=2" defer></script>
 </head>
 <body>
-<script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.158" data-seccion="laboratorio" data-solo-ventana></script>
+<script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
 <main class="race-shell">
  <div class="connection-line">
   <span id="connection" role="status">Conectando al servidor…</span>
   <button id="retry" type="button" class="button quiet" hidden>Reintentar conexión</button>
+  <button id="sound" type="button" class="button quiet" hidden>Activar sonido</button>
  </div>
 
  <div id="entry">
@@ -52,6 +54,12 @@
   </div>
   <p id="entry-message" class="message" role="status"></p>
  </div>
+
+ <section id="race-podium" class="race-podium" aria-labelledby="podium-title" hidden>
+  <h2 id="podium-title" tabindex="-1">Podio final</h2>
+  <ol id="podium-places" class="podium-places" aria-label="Clasificación final"></ol>
+  <p id="podium-empty" hidden>La carrera ha terminado sin llegadas a meta.</p>
+ </section>
 
  <section id="teacher" class="panel teacher-panel" aria-labelledby="teacher-title" hidden>
   <div class="track-heading">

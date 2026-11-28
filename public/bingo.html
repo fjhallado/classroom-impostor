@@ -5,17 +5,17 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Bingo Matemático · Mi Aula Digital</title>
  <meta name="theme-color" content="#0d1830">
- <link rel="stylesheet" href="/bingo.css">
- <link rel="stylesheet" href="https://fjhallado.github.io/miauladigital/cabecera-sitio.css?v=1.4.155">
+ <link rel="stylesheet" href="/bingo.css?v=2">
+ <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
 </head>
 <body>
-<script src="https://fjhallado.github.io/miauladigital/cabecera-sitio.js?v=1.4.155" data-seccion="laboratorio" data-solo-ventana></script>
+<script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
 <main class="shell">
  <section class="bingo-cover" aria-labelledby="title">
   <div>
    <p class="eyebrow">Laboratorio de Matemáticas</p>
    <h1 id="title">Bingo <span>Matemático</span></h1>
-   <p class="intro">Resuelve cada operación y marca su resultado en tu cartón. Completa una fila para cantar línea o cubre todo el cartón para cantar bingo.</p>
+   <p class="intro">Resuelve cada operación y marca su resultado en tu cartón. Completa una fila para cantar línea o cubre todo el cartón para cantar bingo. Tienes dos intentos para cada premio por ronda.</p>
   </div>
   <div class="cover-art" aria-hidden="true">
    <span class="ball ball-blue">×</span>
@@ -27,6 +27,7 @@
  <div class="connection-bar">
   <p id="status" role="status">Conectando al servidor… Si lleva un rato inactivo, el primer acceso puede tardar.</p>
   <button type="button" class="secondary compact" id="retry" hidden>Reintentar conexión</button>
+  <button type="button" class="secondary compact" id="sound" hidden>Activar sonido</button>
  </div>
 
  <section id="entry" class="entry-grid" aria-label="Entrar en una partida">
@@ -69,6 +70,7 @@
     <button type="button" class="secondary compact" id="leave">Salir</button>
    </div>
   </header>
+  <p id="awards" class="bingo-awards" role="status" hidden></p>
   <div class="game-area">
    <section class="operation-panel" aria-labelledby="operation-title">
     <h2 id="operation-title" class="eyebrow">Operación en juego</h2>
@@ -102,23 +104,31 @@
     <h2 id="cardid"></h2>
     <div id="grid"></div>
     <div class="actions student-actions">
-     <button type="button" class="secondary" id="line">¡Línea!</button>
-     <button type="button" class="gold" id="bingo">¡Bingo!</button>
+     <button type="button" class="secondary" id="line" aria-describedby="claim-status">¡Línea!</button>
+     <button type="button" class="gold" id="bingo" aria-describedby="claim-status">¡Bingo!</button>
     </div>
+    <p id="claim-status" class="claim-status"></p>
    </section>
   </div>
  </section>
 </main>
 <footer class="shell site-credit">Mi Aula Digital · Creada por Francisco José Hallado Fernández</footer>
-<script src="/socket.io/socket.io.js"></script><script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/sonido-juegos.js?v=1"></script>
+<script>
 const $=id=>document.getElementById(id);
 const say=text=>{$('status').textContent=text};
 const socket=typeof io==='function'?io('/bingo',{tryAllTransports:true,timeout:15000}):null;
+const audio=window.MADGameAudio?.mount($('sound'),'bingo');
 const connecting='Conectando al servidor… Si lleva un rato inactivo, el primer acceso puede tardar.';
 function showConnection(text,connected,retry=false){
  say(text);
  $('status').dataset.connected=connected;
  $('create').disabled=$('join').disabled=!connected;
+ if(!connected){
+  $('line').disabled=$('bingo').disabled=true;
+  audio?.mode('finished');
+ }
  $('retry').hidden=!retry;
 }
 $('retry').onclick=()=>{
@@ -129,16 +139,16 @@ $('retry').onclick=()=>{
 if(!socket){
  showConnection('No se pudo cargar la conexión. Comprueba tu acceso a Render y vuelve a intentarlo.',false,true);
 }else{
-let state=null,session=null;
+let state=null,session=null,pendingClaim=null;
 const sessionKey='mad-bingo';
 try{session=JSON.parse(sessionStorage.getItem(sessionKey))}catch{}
 const names={enteros:'Operaciones con enteros',combinadas:'Operaciones combinadas con enteros',fracciones:'Suma de fracciones',productos:'Multiplicaciones y divisiones',potencias:'Potencias',ecuaciones:'Ecuaciones de primer grado'};
 for(let [k,v] of Object.entries(names)){let l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=k;i.checked=k==='enteros';l.append(i,document.createTextNode(v));$('topics').append(l)}
 const settings=()=>({topics:[...$('topics').querySelectorAll('input:checked')].map(i=>i.value),level:Number($('level').value),n:Number($('size').value)});
 function call(event,data={},done,onError=say){
- if(!socket.connected){say('Conexión perdida. Reconectando…');return;}
+ if(!socket.connected){onError('Conexión perdida. Reconectando…');return;}
  socket.timeout(8000).emit(event,data,(error,result)=>{
-  if(error){say('El servidor tarda en responder. Vuelve a intentarlo.');return;}
+  if(error){onError('El servidor tarda en responder. Vuelve a intentarlo.');return;}
   if(!result?.ok){onError(result?.error||'No se pudo realizar la acción.');return;}
   done?.(result);
  });
@@ -155,6 +165,7 @@ function clearSession(){
 function fmt(el,str){el.replaceChildren();let parts=String(str).split(/(-?\d+\/\d+)/);for(let p of parts){if(/^-?\d+\/\d+$/.test(p)){let f=document.createElement('span');f.className='frac';for(let x of p.split('/')){let b=document.createElement('b');b.textContent=x;f.append(b)}el.append(f)}else el.append(document.createTextNode(p))}}
 socket.on('connect',()=>{
  showConnection('Servidor conectado',true);
+ audio?.mode('lobby');
  if(session)call('resume',session,save,error=>{
   clearSession();
   state=null;
@@ -184,10 +195,38 @@ $('full').onclick=()=>{
 };
 $('leave').onclick=()=>{clearSession();location.reload()};
 for(const [id,type] of [['line','linea'],['bingo','bingo']]){
- $(id).onclick=()=>call('claim',{type,round:state.round},r=>{
-  const claim=type==='linea'?'Línea':'Bingo';
-  say(r.valid?'¡'+claim+'!':'Todavía no es correcto. Revisa tus marcas.');
- });
+ $(id).onclick=()=>{
+  if(!state||pendingClaim)return;
+  const request={type,round:state.round};
+  pendingClaim=request;
+  renderClaimButtons(state);
+  function settle(){
+   if(pendingClaim!==request)return false;
+   pendingClaim=null;
+   renderClaimButtons(state);
+   return true;
+  }
+  call('claim',request,result=>{
+   if(!settle())return;
+   if(result.valid)say(type==='linea'?'¡Línea correcta!':'¡Bingo correcto!');
+   else{
+    audio?.play('error');
+    say(result.remaining===0?'No es correcto. Has agotado esos intentos.':'No es correcto. Te queda un intento.');
+   }
+  },error=>{if(settle())say(error);});
+ };
+}
+
+function renderClaimButtons(round){
+ if(!round||round.role!=='player')return;
+ const labels=[];
+ for(const [id,type,label] of [['line','linea','Línea'],['bingo','bingo','Bingo']]){
+  const winner=round.awards?.[type];
+  const remains=round.remaining?.[type]??2;
+  $(id).disabled=!socket.connected||!!pendingClaim||!!winner||remains===0;
+  labels.push(label+' · '+(winner?'cartón '+winner.id:'intentos '+remains+'/2'));
+ }
+ $('claim-status').textContent=labels.join(' | ');
 }
 
 function renderClaims(round){
@@ -246,6 +285,15 @@ function renderCard(round){
 }
 
 socket.on('state',round=>{
+ const same=state?.code===round.code&&state.round===round.round;
+ if(!same)pendingClaim=null;
+ const finish=!!round.awards?.bingo;
+ audio?.mode(finish?'finished':round.count?'running':'lobby');
+ if(same){
+  if(finish&&!state.awards?.bingo)audio?.play('victory');
+  else if(round.awards?.linea&&!state.awards?.linea)audio?.play('line');
+  else if(round.count>state.count)audio?.play('draw');
+ }
  state=round;
  document.body.dataset.screen='play';
  document.body.dataset.role=round.role;
@@ -256,11 +304,20 @@ socket.on('state',round=>{
  $('count').textContent='Ronda '+round.round+' · '+participants+' · '+round.count+'/'+round.total+' bolas';
  $('operation').classList.toggle('waiting',!round.operation);
  fmt($('operation-text'),round.operation||'Esperando la primera bola');
+ const winners=[];
+ if(round.awards?.linea)winners.push('Línea: '+round.awards.linea.name);
+ if(round.awards?.bingo)winners.push('Bingo: '+round.awards.bingo.name);
+ $('awards').hidden=!winners.length;
+ const winnerText=winners.join(' · ');
+ if($('awards').textContent!==winnerText)$('awards').textContent=winnerText;
  const host=round.role==='host';
  $('host').hidden=!host;
  $('student').hidden=host;
  if(host)renderHost(round);
- else renderCard(round);
+ else{
+  renderCard(round);
+  renderClaimButtons(round);
+ }
 });
 }
 </script>

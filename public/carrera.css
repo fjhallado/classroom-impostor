@@ -187,3 +187,55 @@ dialog legend {font-weight:700;padding:0 5px}
  .answer-row .button {padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){.runner,.track-fill{transition:none}}
+
+.race-podium {
+ margin:0 0 15px;padding:clamp(13px,3vw,28px);
+ border:1px solid #8b7699;border-radius:16px;
+ background:radial-gradient(ellipse at top,#36315a,transparent 75%),#182a48;
+ text-align:center;
+}
+.race-podium h2 {font-size:clamp(1.65rem,4vw,2.65rem);margin:0 0 14px}
+.race-podium > p {color:var(--muted)}
+.podium-places {
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;
+ gap:clamp(5px,2vw,15px);max-width:800px;margin:0 auto;padding:0;list-style:none;
+}
+.podium-places[data-count="1"] {grid-template-columns:minmax(0,240px);justify-content:center}
+.podium-places[data-count="2"] {grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
+.podium-places li {
+ --medal:#c8d8ec;
+ display:grid;justify-items:center;align-content:center;gap:4px;min-height:130px;
+ padding:12px clamp(4px,1vw,11px);min-width:0;
+ border:1px solid var(--medal);border-bottom:4px solid var(--medal);border-radius:10px;
+ color:#edf5ff;background:#213553;
+ animation:podium-rise .48s ease-out both;
+}
+.podium-places [data-place="1"] {--medal:#ffda82;min-height:172px;background:#39302e}
+.podium-places [data-place="2"] {--medal:#bbd2ee;min-height:147px}
+.podium-places [data-place="3"] {--medal:#efb28c;min-height:121px;background:#3c2b35}
+.podium-places[data-count="3"] [data-place="1"] {grid-column:2;grid-row:1}
+.podium-places[data-count="3"] [data-place="2"] {grid-column:1;grid-row:1}
+.podium-places[data-count="3"] [data-place="3"] {grid-column:3;grid-row:1}
+.podium-medal {font-size:clamp(1.55rem,4vw,2.15rem)}
+.podium-place {color:var(--medal);font-size:.86rem}
+.podium-places strong {overflow-wrap:anywhere;font-size:clamp(.86rem,2.5vw,1.38rem)}
+.race-confetti {position:fixed;inset:0;z-index:100;pointer-events:none;overflow:hidden}
+.race-confetti span {
+ position:absolute;top:-16px;left:var(--start);
+ width:8px;height:12px;border-radius:1.5px;background:var(--piece-color);
+ opacity:0;animation:confetti-fall var(--duration) var(--delay) ease-in forwards;
+}
+.race-confetti span:nth-child(3n) {height:7px}
+@keyframes confetti-fall {
+ 0% {opacity:1;transform:translateY(-10px) rotate(0deg)}
+ 90% {opacity:1}
+ 100% {opacity:0;transform:translate(var(--drift),110vh) rotate(var(--rotation))}
+}
+@keyframes podium-rise {
+ from {opacity:.3;transform:translateY(16px)}
+ to {opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce) {
+ .race-confetti {display:none}
+ .podium-places li {animation:none}
+}
