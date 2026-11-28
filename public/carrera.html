@@ -8,10 +8,12 @@
  <meta name="description" content="Juego multijugador de cálculo mental. Resuelve operaciones para avanzar por la pista.">
  <title>Carrera de Cerebros · Mi Aula Digital</title>
  <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
- <link rel="stylesheet" href="/carrera.css?v=2">
+ <link rel="stylesheet" href="/carrera.css?v=3">
+ <link rel="stylesheet" href="/avatares-juegos.css?v=1">
  <script src="/socket.io/socket.io.js" defer></script>
- <script src="/sonido-juegos.js?v=1" defer></script>
- <script src="/carrera-ui.js?v=2" defer></script>
+ <script src="/sonido-juegos.js?v=2" defer></script>
+ <script src="/avatares-juegos.js?v=1" defer></script>
+ <script src="/carrera-ui.js?v=3" defer></script>
 </head>
 <body>
 <script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
@@ -27,12 +29,12 @@
    <div class="race-intro">
     <a href="https://www.miauladigital.es/laboratorios/matematicas.html" class="subject-back">Laboratorio de Matemáticas</a>
     <h1 id="race-title">Carrera de <span>Cerebros</span></h1>
-    <p>Resuelve operaciones de cálculo mental. Cada acierto mueve tu cerebro una posición. Gana quien llegue primero a la meta.</p>
+    <p>Resuelve operaciones de cálculo mental. Elige un avatar y hazlo avanzar con cada acierto. Gana quien llegue primero a la meta.</p>
    </div>
    <div class="cover-tracks" aria-hidden="true">
     <div class="cover-track"><span>🧠</span></div>
-    <div class="cover-track"><span>🧠</span></div>
-    <div class="cover-track"><span>🧠</span></div>
+    <div class="cover-track"><span>🤖</span></div>
+    <div class="cover-track"><span>🦊</span></div>
    </div>
   </section>
   <div class="entry-panels">
@@ -43,6 +45,10 @@
       <label>Código de sala <input id="room-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 cifras" required></label>
       <label>Nombre o alias <input id="nickname" autocomplete="off" maxlength="24" required></label>
      </div>
+     <fieldset class="avatar-picker">
+      <legend>Elige tu avatar</legend>
+      <div id="avatars" class="avatar-grid"></div>
+     </fieldset>
      <button class="button primary" id="join" type="submit" disabled>Unirme</button>
     </form>
    </section>

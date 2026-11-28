@@ -239,3 +239,16 @@ dialog legend {font-weight:700;padding:0 5px}
  .race-confetti {display:none}
  .podium-places li {animation:none}
 }
+.runner.game-avatar {
+ width:32px;height:32px;border-radius:50%;border:2px solid var(--lane);
+ font-size:1.15rem;background:color-mix(in srgb,var(--avatar-color) 28%,#172844);
+}
+#student-name {display:flex;align-items:center;gap:.45rem}
+.podium-portrait {position:relative;padding:0 .34rem .3rem}
+.podium-portrait .game-avatar {
+ inline-size:clamp(2.6rem,7vw,4rem);block-size:clamp(2.6rem,7vw,4rem);
+ border-radius:.8rem;font-size:clamp(1.6rem,5vw,2.65rem)
+}
+.podium-portrait .podium-medal {
+ position:absolute;inset:auto -.13rem -.12rem auto;font-size:clamp(1.05rem,3vw,1.4rem);line-height:1
+}

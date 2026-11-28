@@ -1,6 +1,7 @@
 'use strict';
 
 const {randomInt,randomBytes}=require('node:crypto');
+const {normalize:normalizeAvatar}=require('./public/avatares-juegos');
 const {topicNames,buildQuestions,checkAnswer}=require('./carrera-preguntas');
 
 const MAX_ROOMS=80;
@@ -24,13 +25,13 @@ module.exports=function registerRace(io){
  function base(room){
   const podium=room.phase==='finished'?[...room.players.values()]
    .filter(player=>player.place&&player.place<=3)
-   .sort((a,b)=>a.place-b.place).map(({place,name,id})=>({place,name,id})):[];
+   .sort((a,b)=>a.place-b.place).map(({place,name,id,avatar})=>({place,name,id,avatar})):[];
   return {code:room.code,phase:room.phase,round:room.round,...room.config,winner:room.winner,podium};
  }
 
  function hostState(room){
-  const players=[...room.players.values()].map(({id,name,sid,correct,place,left})=>({
-   id,name,connected:!!sid,correct,place,left
+  const players=[...room.players.values()].map(({id,name,avatar,sid,correct,place,left})=>({
+   id,name,avatar,connected:!!sid,correct,place,left
   }));
   emit(room.hostId,'state',{...base(room),role:'host',players});
  }
@@ -38,7 +39,7 @@ module.exports=function registerRace(io){
  function playerState(room,player){
   const question=room.phase==='running'?room.questions[player.correct]:null;
   emit(player.sid,'state',{
-   ...base(room),role:'player',id:player.id,name:player.name,correct:player.correct,place:player.place,
+   ...base(room),role:'player',id:player.id,name:player.name,avatar:player.avatar,correct:player.correct,place:player.place,
    question:question?{text:question.text,kind:question.kind}:null
   });
  }
@@ -132,7 +133,7 @@ module.exports=function registerRace(io){
     throw Error('Ese nombre ya está en la sala. Elige otro.');
    }
    const key=token();
-   const player={id:++room.id,name,sid:null,correct:0,place:null,left:false,retryAt:0};
+   const player={id:++room.id,name,avatar:normalizeAvatar(data.avatar),sid:null,correct:0,place:null,left:false,retryAt:0};
    room.players.set(key,player);
    room.touched=Date.now();
    bind(room,key,false);

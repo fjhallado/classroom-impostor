@@ -1,0 +1,42 @@
+.avatar-picker {
+ min-inline-size: 0;
+ margin: 0 0 1rem;
+ padding: 0;
+ border: 0;
+}
+.avatar-picker legend {margin-bottom: .45rem; font-size: .88rem; font-weight: 700}
+.avatar-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 8px}
+.avatar-grid label {display: block; position: relative; cursor: pointer}
+.avatar-grid input {
+ position: absolute;
+ inset: 0;
+ inline-size: 100%;
+ block-size: 100%;
+ margin: 0;
+ opacity: 0;
+ cursor: pointer;
+}
+.game-avatar {
+ display: inline-grid;
+ place-items: center;
+ flex: none;
+ inline-size: 1.8rem;
+ block-size: 1.8rem;
+ vertical-align: middle;
+ border: 1px solid #ffffff27;
+ border-radius: .55rem;
+ background: #273c5e;
+ background: color-mix(in srgb, var(--avatar-color) 22%, #152641);
+ font-size: 1.05rem;
+ line-height: 1;
+}
+.game-avatar::before {content: attr(data-icon)}
+.avatar-grid .game-avatar {inline-size: 100%; block-size: 42px; font-size: 1.35rem}
+.avatar-grid input:checked + .game-avatar {
+ border-color: var(--avatar-color);
+ box-shadow: inset 0 0 0 1px var(--avatar-color);
+ background: color-mix(in srgb, var(--avatar-color) 33%, #152641);
+}
+.avatar-grid input:focus-visible + .game-avatar {outline: 2px solid #fff; outline-offset: 2px}
+.avatar-grid label:hover .game-avatar {border-color: var(--avatar-color)}
+.avatar-identity {display: inline-flex; align-items: center; gap: .4rem; min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere}

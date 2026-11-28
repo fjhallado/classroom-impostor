@@ -4,7 +4,9 @@
  const settingsForm=$('settings-form');
  const settingsDialog=$('settings');
  const storageKey='mad-carrera-cerebros';
- const audio=window.MADGameAudio?.mount($('sound'),'carrera');
+ const audio=window.MADGameAudio?.mount($('sound'));
+ const avatars=window.MADGameAvatars;
+ const chosenAvatar=avatars.picker($('avatars'));
  const levels=['','Fácil','Intermedio','Difícil'];
  const lanes=new Map();
  const choiceButtons=[...$('choice').querySelectorAll('button')];
@@ -39,7 +41,6 @@
 
  function connection(text,connected,retry=false){
   online=connected;
-  audio?.mode(!connected?'finished':state?.phase||'lobby');
   $('connection').dataset.online=connected;
   $('connection').textContent=text;
   $('retry').hidden=!retry;
@@ -93,16 +94,17 @@
   item.className='lane';
   item.innerHTML='<div class="lane-label"><span class="lane-name"></span><span class="lane-detail"></span></div>'+
    '<div class="track" role="progressbar" aria-valuemin="0"><div class="track-line">'+
-   '<span class="track-fill" aria-hidden="true"></span><span class="runner" aria-hidden="true">🧠</span></div></div>'+
+   '<span class="track-fill" aria-hidden="true"></span><span class="runner game-avatar" aria-hidden="true"></span></div></div>'+
    '<span class="lane-progress" aria-hidden="true"></span>';
   return item;
  }
 
- function updateLane(item,{id,name,correct,place,left,connected},length){
+ function updateLane(item,{id,name,avatar,correct,place,left,connected},length){
   item.style.setProperty('--lane',`hsl(${Math.round(id*137.508)%360} 81% 69%)`);
   item.style.setProperty('--steps',String(length));
   item.style.setProperty('--position',(correct*100/length)+'%');
   item.querySelector('.lane-name').textContent=name;
+  avatars.paint(item.querySelector('.runner'),avatar);
   item.querySelector('.lane-detail').textContent=place?`${place}.º en la meta`:left?'Ha salido':connected?'':'Sin conexión';
   item.querySelector('.lane-progress').textContent=correct+' / '+length;
   const track=item.querySelector('.track');
@@ -170,7 +172,7 @@
   const list=$('podium-places');
   list.dataset.count=ranking.length;
   list.replaceChildren();
-  for(const {place,name} of ranking){
+  for(const {place,name,avatar} of ranking){
    const item=document.createElement('li');
    item.dataset.place=place;
    const medal=document.createElement('span');
@@ -182,7 +184,10 @@
    const rank=document.createElement('span');
    rank.className='podium-place';
    rank.textContent=place+'.º puesto';
-   item.append(medal,player,rank);
+   const portrait=document.createElement('span');
+   portrait.className='podium-portrait';
+   portrait.append(avatars.badge(avatar),medal);
+   item.append(portrait,player,rank);
    list.append(item);
   }
   $('podium-empty').hidden=ranking.length>0;
@@ -194,13 +199,13 @@
  }
 
  function renderStudent(){
-  const {phase,code,id,name,correct,length,place,question,round,winner}=state;
-  $('student-name').textContent=name+' · Sala '+code;
+  const {phase,code,id,name,avatar,correct,length,place,question,round,winner}=state;
+  $('student-name').replaceChildren(avatars.badge(avatar),name+' · Sala '+code);
   if(!studentLane){
    studentLane=makeLane('div');
    $('student-track').append(studentLane);
   }
-  updateLane(studentLane,{id,name,correct,place,connected:true},length);
+  updateLane(studentLane,{id,name,avatar,correct,place,connected:true},length);
   const showQuestion=phase==='running'&&!!question;
   $('student-task').hidden=!showQuestion;
   if(showQuestion){
@@ -239,7 +244,7 @@
 
  $('join-form').addEventListener('submit',event=>{
   event.preventDefault();
-  action('join',{code:$('room-code').value.trim(),name:$('nickname').value},'entry-message',
+  action('join',{code:$('room-code').value.trim(),name:$('nickname').value,avatar:chosenAvatar()},'entry-message',
    ({code,key})=>remember({code,key}));
  });
 
@@ -316,11 +321,9 @@
    const result=await call('answer',{...attempt,value});
    if(!state||state.round!==attempt.round)return;
    if(result.correct){
-    if(state.phase!=='finished')audio?.play('right');
     message('student-message','¡Correcto!','success');
    }
    else{
-    audio?.play('error');
     message('student-message','No es correcto. Prueba de nuevo.','error');
     retryUntil=Date.now()+result.retryAfter;
     clearTimeout(retryTimer);
@@ -355,8 +358,7 @@
  socket.on('state',value=>{
   const same=state?.code===value.code&&state.round===value.round;
   const finished=same&&state.phase!=='finished'&&value.phase==='finished';
-  audio?.mode(value.phase);
-  if(same&&state.phase==='lobby'&&value.phase==='running')audio?.play('start');
+  if(same&&value.role==='player'&&value.question&&(!state.question||state.correct!==value.correct))audio?.play('operation');
   if(state&&state.round!==value.round){
    message('student-message');
    message('teacher-message');

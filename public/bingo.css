@@ -228,3 +228,4 @@ summary { color: var(--blue); font-size: .92rem; cursor: pointer; font-weight: 7
  .join-fields, .options { gap: 8px; }
  .join-fields input, .options select { padding-inline: 7px; }
 }
+.roster-list {display:flex; flex-wrap:wrap; gap:7px 12px; margin:0; padding:0; list-style:none}

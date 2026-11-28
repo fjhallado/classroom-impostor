@@ -5,8 +5,9 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Bingo Matemático · Mi Aula Digital</title>
  <meta name="theme-color" content="#0d1830">
- <link rel="stylesheet" href="/bingo.css?v=2">
+ <link rel="stylesheet" href="/bingo.css?v=3">
  <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
+ <link rel="stylesheet" href="/avatares-juegos.css?v=1">
 </head>
 <body>
 <script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
@@ -39,6 +40,10 @@
     <label for="code">Código de sala<input id="code" placeholder="6 cifras" inputmode="numeric" maxlength="6" autocomplete="off"></label>
     <label for="name">Alias<input id="name" placeholder="Tu alias" maxlength="25" autocomplete="off"></label>
    </div>
+   <fieldset class="avatar-picker">
+    <legend>Elige tu avatar</legend>
+    <div id="avatars" class="avatar-grid"></div>
+   </fieldset>
    <button type="button" class="primary" id="join" disabled>Unirme</button>
   </section>
 
@@ -91,7 +96,7 @@
      </details>
      <div class="roster">
       <h2>Participantes</h2>
-      <p id="roster"></p>
+      <ul id="roster" class="roster-list"></ul>
      </div>
     </section>
     <section class="panel verification" aria-labelledby="claims-title">
@@ -114,21 +119,21 @@
 </main>
 <footer class="shell site-credit">Mi Aula Digital · Creada por Francisco José Hallado Fernández</footer>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/sonido-juegos.js?v=1"></script>
+<script src="/sonido-juegos.js?v=2"></script>
+<script src="/avatares-juegos.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const say=text=>{$('status').textContent=text};
 const socket=typeof io==='function'?io('/bingo',{tryAllTransports:true,timeout:15000}):null;
-const audio=window.MADGameAudio?.mount($('sound'),'bingo');
+const audio=window.MADGameAudio?.mount($('sound'),true);
+const avatars=window.MADGameAvatars;
+const chosenAvatar=avatars.picker($('avatars'));
 const connecting='Conectando al servidor… Si lleva un rato inactivo, el primer acceso puede tardar.';
 function showConnection(text,connected,retry=false){
  say(text);
  $('status').dataset.connected=connected;
  $('create').disabled=$('join').disabled=!connected;
- if(!connected){
-  $('line').disabled=$('bingo').disabled=true;
-  audio?.mode('finished');
- }
+ if(!connected)$('line').disabled=$('bingo').disabled=true;
  $('retry').hidden=!retry;
 }
 $('retry').onclick=()=>{
@@ -165,7 +170,6 @@ function clearSession(){
 function fmt(el,str){el.replaceChildren();let parts=String(str).split(/(-?\d+\/\d+)/);for(let p of parts){if(/^-?\d+\/\d+$/.test(p)){let f=document.createElement('span');f.className='frac';for(let x of p.split('/')){let b=document.createElement('b');b.textContent=x;f.append(b)}el.append(f)}else el.append(document.createTextNode(p))}}
 socket.on('connect',()=>{
  showConnection('Servidor conectado',true);
- audio?.mode('lobby');
  if(session)call('resume',session,save,error=>{
   clearSession();
   state=null;
@@ -179,7 +183,7 @@ socket.on('connect',()=>{
 socket.on('disconnect',()=>showConnection('Conexión perdida. Reconectando…',false,true));
 socket.on('connect_error',()=>showConnection('No hay conexión con Render. El juego seguirá intentando conectarse.',false,true));
 socket.io.on('reconnect_attempt',()=>showConnection(connecting,false,true));
-$('create').onclick=()=>call('create',settings(),save);$('join').onclick=()=>call('join',{code:$('code').value.trim(),name:$('name').value},save);
+$('create').onclick=()=>call('create',settings(),save);$('join').onclick=()=>call('join',{code:$('code').value.trim(),name:$('name').value,avatar:chosenAvatar()},save);
 $('draw').onclick=()=>call('draw');
 $('reset').onclick=()=>{
  if(confirm('¿Repartir nuevos cartones y reiniciar las bolas?'))call('reset',settings());
@@ -209,10 +213,7 @@ for(const [id,type] of [['line','linea'],['bingo','bingo']]){
   call('claim',request,result=>{
    if(!settle())return;
    if(result.valid)say(type==='linea'?'¡Línea correcta!':'¡Bingo correcto!');
-   else{
-    audio?.play('error');
-    say(result.remaining===0?'No es correcto. Has agotado esos intentos.':'No es correcto. Te queda un intento.');
-   }
+   else say(result.remaining===0?'No es correcto. Has agotado esos intentos.':'No es correcto. Te queda un intento.');
   },error=>{if(settle())say(error);});
  };
 }
@@ -237,7 +238,8 @@ function renderClaims(round){
   block.className='claim';
   const heading=document.createElement('strong');
   const type=claim.type==='linea'?'Línea':'Bingo';
-  heading.textContent=claim.name+' · Cartón '+claim.id+' · '+type+' · '+(claim.ok?'Correcto':'Incorrecto');
+  heading.className='avatar-identity';
+  heading.append(avatars.badge(claim.avatar),claim.name+' · Cartón '+claim.id+' · '+type+' · '+(claim.ok?'Correcto':'Incorrecto'));
   const grid=document.createElement('div');
   grid.className='claimgrid';
   grid.style.gridTemplateColumns='repeat('+round.n+',minmax(0,1fr))';
@@ -261,12 +263,25 @@ function renderHost(round){
  }
  $('draw').disabled=round.count>=round.total;
  $('history').textContent=round.history.map((item,i)=>(i+1)+'. '+item.q+' = '+item.a).join('\n');
- $('roster').textContent=round.roster.map(player=>player.id+' · '+player.name+(player.connected?'':' (desconectado)')).join(' | ')||'Esperando alumnos';
+ const roster=$('roster');
+ roster.replaceChildren();
+ for(const player of round.roster){
+  const item=document.createElement('li');
+  item.className='avatar-identity';
+  item.append(avatars.badge(player.avatar),player.id+' · '+player.name+(player.connected?'':' (desconectado)'));
+  roster.append(item);
+ }
+ if(!round.roster.length){
+  const empty=document.createElement('li');
+  empty.textContent='Esperando alumnos';
+  roster.append(empty);
+ }
  renderClaims(round);
 }
 
 function renderCard(round){
- $('cardid').textContent='Cartón '+round.id;
+ $('cardid').className='avatar-identity';
+ $('cardid').replaceChildren(avatars.badge(round.avatar),round.name+' · Cartón '+round.id);
  const grid=$('grid');
  grid.style.gridTemplateColumns='repeat('+round.n+',minmax(0,1fr))';
  const focusIndex=Array.from(grid.children).indexOf(document.activeElement);
@@ -287,12 +302,10 @@ function renderCard(round){
 socket.on('state',round=>{
  const same=state?.code===round.code&&state.round===round.round;
  if(!same)pendingClaim=null;
- const finish=!!round.awards?.bingo;
- audio?.mode(finish?'finished':round.count?'running':'lobby');
  if(same){
-  if(finish&&!state.awards?.bingo)audio?.play('victory');
-  else if(round.awards?.linea&&!state.awards?.linea)audio?.play('line');
-  else if(round.count>state.count)audio?.play('draw');
+  if(round.awards?.bingo&&!state.awards?.bingo)audio?.play('bingo');
+  else if(round.awards?.linea&&!state.awards?.linea)audio?.play('linea');
+  else if(round.count>state.count)audio?.play('operation');
  }
  state=round;
  document.body.dataset.screen='play';
@@ -304,12 +317,22 @@ socket.on('state',round=>{
  $('count').textContent='Ronda '+round.round+' · '+participants+' · '+round.count+'/'+round.total+' bolas';
  $('operation').classList.toggle('waiting',!round.operation);
  fmt($('operation-text'),round.operation||'Esperando la primera bola');
- const winners=[];
- if(round.awards?.linea)winners.push('Línea: '+round.awards.linea.name);
- if(round.awards?.bingo)winners.push('Bingo: '+round.awards.bingo.name);
- $('awards').hidden=!winners.length;
- const winnerText=winners.join(' · ');
- if($('awards').textContent!==winnerText)$('awards').textContent=winnerText;
+ const awards=$('awards');
+ awards.hidden=!round.awards?.linea&&!round.awards?.bingo;
+ const winnerText=[round.awards?.linea&&('Línea: '+round.awards.linea.name),
+  round.awards?.bingo&&('Bingo: '+round.awards.bingo.name)].filter(Boolean).join(' · ');
+ if(awards.textContent!==winnerText){
+  awards.replaceChildren();
+  for(const [type,label] of [['linea','Línea'],['bingo','Bingo']]){
+   const winner=round.awards?.[type];
+   if(!winner)continue;
+   if(awards.childElementCount)awards.append(' · ');
+   const identity=document.createElement('span');
+   identity.className='avatar-identity';
+   identity.append(avatars.badge(winner.avatar),label+': '+winner.name);
+   awards.append(identity);
+  }
+ }
  const host=round.role==='host';
  $('host').hidden=!host;
  $('student').hidden=host;
