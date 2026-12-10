@@ -2,6 +2,7 @@
 
 const {randomInt,randomBytes,randomUUID}=require('node:crypto');
 const {performance}=require('node:perf_hooks');
+const {scoreForAnswer}=require('./public/puntuacion-juegos');
 const {normalize:normalizeAvatar}=require('./public/avatares-juegos');
 const {topicNames,buildQuestions,checkAnswer}=require('./carrera-preguntas');
 
@@ -9,9 +10,6 @@ const MAX_ROOMS=80;
 const MAX_PLAYERS=50;
 const ROOM_TTL=2*60*60*1000;
 const RETRY_DELAY=750;
-const BASE_SCORE=1000;
-const MAX_SPEED_BONUS=30;
-const SPEED_WINDOW=15000;
 const alphabetical=new Intl.Collator('es',{sensitivity:'base',numeric:true});
 
 const byName=(a,b)=>alphabetical.compare(a.name,b.name)||a.id-b.id;
@@ -204,8 +202,7 @@ module.exports=function registerRace(io){
     return {correct:false,retryAfter:RETRY_DELAY};
    }
    const elapsed=Math.max(0,performance.now()-player.questionStartedAt);
-   const bonus=Math.round(MAX_SPEED_BONUS*Math.max(0,1-elapsed/SPEED_WINDOW));
-   player.score+=BASE_SCORE+bonus;
+   player.score+=scoreForAnswer(elapsed);
    player.responseTime+=elapsed;
    player.questionStartedAt=null;
    player.correct++;

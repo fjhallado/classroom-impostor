@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="author" content="Francisco José Hallado Fernández">
+ <meta name="description" content="Entrena cálculo mental, jeroglíficos, tableros y lógica. Practica por tu cuenta o juega en clase con una clasificación por puntos.">
+ <title>Acertijos matemáticos · Mi Aula Digital</title>
+ <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
+ <link rel="stylesheet" href="/carrera.css?v=4">
+ <link rel="stylesheet" href="/avatares-juegos.css?v=2">
+ <link rel="stylesheet" href="/acertijos.css?v=1">
+ <script src="/socket.io/socket.io.js" defer></script>
+ <script src="/sonido-juegos.js?v=2" defer></script>
+ <script src="/avatares-juegos.js?v=2" defer></script>
+ <script src="/respuesta-numerica.js" defer></script>
+ <script src="/puntuacion-juegos.js" defer></script>
+ <script src="/acertijos-ui.js?v=1" defer></script>
+</head>
+<body>
+<script src="https://www.miauladigital.es/cabecera-sitio.js?v=acertijos-1" data-seccion="laboratorio" data-solo-ventana></script>
+<main class="race-shell riddle-shell">
+ <div class="connection-line">
+  <span id="connection" role="status">Conectando al servidor…</span>
+  <button id="sound" type="button" class="button quiet" hidden>Activar sonido</button>
+ </div>
+ <div id="entry">
+  <section class="riddle-hero" aria-labelledby="riddle-title">
+   <div>
+    <a class="subject-back" href="https://www.miauladigital.es/laboratorios/matematicas.html">Laboratorio de Matemáticas</a>
+    <h1 id="riddle-title">Acertijos <span>matemáticos</span></h1>
+    <p>Encuentra el patrón, descifra los símbolos y elige una estrategia para resolver cada reto.</p>
+   </div>
+   <div class="riddle-art" role="img" aria-label="Jeroglífico de ejemplo. Dos rombos suman catorce. Cada rombo vale siete.">
+    <div aria-hidden="true"><span>◆</span><b>+</b><span>◆</span><b>=</b><strong>14</strong></div>
+    <div aria-hidden="true"><span>◆</span><b>=</b><strong>7</strong></div>
+   </div>
+  </section>
+  <div class="riddle-modes">
+   <section class="panel">
+    <h2>Entrenamiento individual</h2>
+    <p>Elige una temática. Puedes pedir una pista y ver cómo se resuelve cada pregunta.</p>
+    <button class="button primary" id="practice" type="button">Empezar práctica</button>
+   </section>
+   <section class="panel">
+    <h2>Concurso en clase</h2>
+    <p>Proyecta un acertijo por ronda y sigue cómo cambia la clasificación.</p>
+    <button class="button accent" id="create" type="button" disabled>Crear sala</button>
+    <button class="button quiet" id="history-entry" type="button">Historial</button>
+   </section>
+   <section class="panel">
+    <h2>Unirse a una sala</h2>
+    <form id="join-form">
+     <div class="join-fields">
+      <label>Código <input id="room-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 cifras" required></label>
+      <label>Nombre o alias <input id="nickname" autocomplete="off" maxlength="24" required></label>
+     </div>
+     <details class="riddle-avatars"><summary>Elegir avatar</summary><div id="avatars"></div></details>
+     <button class="button primary" id="join" disabled>Unirme</button>
+    </form>
+   </section>
+  </div>
+  <p id="entry-message" class="message" role="status"></p>
+  <details class="riddle-credits">
+   <summary>Sobre los retos</summary>
+   <p>Los enunciados están creados para Mi Aula Digital. Las estrategias de cálculo se inspiran en las actividades públicas del Tour de Mates, y los jeroglíficos siguen el tipo de razonamiento del material del aula.</p>
+   <p><a href="https://eltourdemates.wordpress.com/juegos-y-actividades-para-entrenar-el-calculo-mental/" target="_blank" rel="noopener noreferrer">Juegos de entrenamiento · El Tour de Mates</a> · <a href="https://eltourdemates.wordpress.com/etapas-26-27/" target="_blank" rel="noopener noreferrer">Estrategias para sus etapas 26/27</a></p>
+  </details>
+ </div>
+
+ <div id="game" hidden>
+  <section class="panel game-top" aria-label="Sesión de juego">
+   <div>
+    <h1 id="game-title" tabindex="-1">Acertijos matemáticos</h1>
+    <p class="track-caption" id="game-caption"></p>
+   </div>
+   <div class="history-actions">
+    <button class="button quiet" id="share" type="button" hidden>Copiar enlace de la sala</button>
+    <button class="button quiet" id="history-host" type="button" hidden>Historial</button>
+    <button class="button quiet" id="leave" type="button">Salir</button>
+   </div>
+   <input type="url" id="share-link" aria-label="Enlace a la sala" readonly hidden>
+  </section>
+  <p id="game-message" class="message" role="status"></p>
+  <div class="riddle-play">
+   <section class="panel riddle-board" aria-labelledby="puzzle-title">
+    <div class="riddle-meta"><span id="puzzle-family"></span><span id="countdown" hidden></span></div>
+    <h2 id="puzzle-title" tabindex="-1"></h2>
+    <p id="puzzle-text"></p>
+    <div class="riddle-visual" id="puzzle-visual"></div>
+    <form id="answer-form" hidden>
+     <label for="answer">Tu respuesta</label>
+     <div class="answer-row">
+      <input id="answer" autocomplete="off" maxlength="32" required placeholder="Número o fracción">
+      <button id="send-answer" class="button primary">Responder</button>
+     </div>
+    </form>
+    <p class="riddle-solution" id="solution" hidden></p>
+    <p class="riddle-tip" id="hint-text" hidden></p>
+    <div class="history-actions puzzle-actions">
+     <button class="button quiet" id="hint" type="button" hidden>Pedir pista</button>
+     <button class="button quiet" id="reveal" type="button" hidden>Mostrar solución</button>
+     <button class="button quiet" id="finish" type="button" hidden>Terminar concurso</button>
+     <button class="button accent" id="next" type="button" hidden>Empezar</button>
+    </div>
+   </section>
+   <section class="panel riddle-ranking" aria-labelledby="ranking-title">
+    <h2 id="ranking-title">Clasificación</h2>
+    <p id="ranking-caption">Los aciertos suman puntos. La rapidez añade hasta 30.</p>
+    <ol id="ranking" class="riddle-ranking-list"></ol>
+   </section>
+  </div>
+ </div>
+</main>
+
+<dialog id="settings" aria-labelledby="settings-title">
+ <form id="settings-form">
+  <h2 id="settings-title"></h2>
+  <div class="riddle-settings">
+   <label>Temática <select name="family">
+    <option value="mixto">Todas las temáticas</option><option value="calculo">Cálculo con estrategia</option>
+    <option value="jeroglificos">Jeroglíficos</option><option value="tableros">Tableros numéricos</option>
+    <option value="logica">Patrones y lógica</option>
+   </select></label>
+   <label>Nivel <select name="level"><option value="1">Inicial</option><option value="2">Avanzado</option></select></label>
+   <label>Longitud <select name="length"><option value="6">6 preguntas</option><option value="12">12 preguntas</option></select></label>
+  </div>
+  <p id="settings-message" class="message" role="status"></p>
+  <div class="dialog-actions">
+   <button id="cancel-settings" class="button quiet" type="button">Cancelar</button>
+   <button id="save-settings" class="button primary">Empezar</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="history" class="race-history" aria-labelledby="history-title">
+ <h2 id="history-title">Historial del concurso</h2>
+ <p class="history-note">Las clasificaciones se guardan en este navegador del profesor.</p>
+ <label id="history-picker" class="share-field">Partida <select id="history-select"></select></label>
+ <p id="history-empty" class="history-note" hidden>Todavía no hay concursos guardados.</p>
+ <ol id="history-ranking" class="riddle-ranking-list"></ol>
+ <div class="dialog-actions">
+  <button id="history-close" class="button quiet" type="button">Cerrar</button>
+  <button id="history-csv" class="button primary" type="button" disabled>Descargar CSV</button>
+ </div>
+</dialog>
+<footer class="race-shell race-footer">Mi Aula Digital · Creada por Francisco José Hallado Fernández</footer>
+</body>
+</html>
