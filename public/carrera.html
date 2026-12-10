@@ -8,12 +8,12 @@
  <meta name="description" content="Juego multijugador de cálculo mental. Resuelve operaciones para avanzar por la pista.">
  <title>Carrera de Cerebros · Mi Aula Digital</title>
  <link rel="stylesheet" href="https://www.miauladigital.es/cabecera-sitio.css?v=1.4.155">
- <link rel="stylesheet" href="/carrera.css?v=3">
+ <link rel="stylesheet" href="/carrera.css?v=4">
  <link rel="stylesheet" href="/avatares-juegos.css?v=2">
  <script src="/socket.io/socket.io.js" defer></script>
  <script src="/sonido-juegos.js?v=2" defer></script>
  <script src="/avatares-juegos.js?v=2" defer></script>
- <script src="/carrera-ui.js?v=3" defer></script>
+ <script src="/carrera-ui.js?v=4" defer></script>
 </head>
 <body>
 <script src="https://www.miauladigital.es/cabecera-sitio.js?v=1.4.159" data-seccion="laboratorio" data-solo-ventana></script>
@@ -55,7 +55,10 @@
    <section class="panel" aria-labelledby="create-heading">
     <h2 id="create-heading">Crear sala para la clase</h2>
     <p>Elige las operaciones, el nivel y cuántos aciertos hacen falta para llegar a la meta.</p>
+    <div class="history-actions">
     <button class="button accent" id="create" type="button" disabled>Configurar carrera</button>
+    <button class="button quiet" id="history-entry" type="button">Historial de carreras</button>
+   </div>
    </section>
   </div>
   <p id="entry-message" class="message" role="status"></p>
@@ -64,7 +67,7 @@
  <section id="race-podium" class="race-podium" aria-labelledby="podium-title" hidden>
   <h2 id="podium-title" tabindex="-1">Podio final</h2>
   <ol id="podium-places" class="podium-places" aria-label="Clasificación final"></ol>
-  <p id="podium-empty" hidden>La carrera ha terminado sin llegadas a meta.</p>
+  <p id="podium-empty" hidden>Nadie sumó puntos en esta carrera.</p>
  </section>
 
  <section id="teacher" class="panel teacher-panel" aria-labelledby="teacher-title" hidden>
@@ -81,6 +84,7 @@
    <button class="button quiet" id="share" type="button">Copiar enlace para alumnos</button>
    <button class="button quiet" id="project" type="button">Pantalla completa</button>
    <button class="button quiet" id="finish" type="button" hidden>Finalizar carrera</button>
+   <button class="button quiet" id="history-host" type="button">Historial de carreras</button>
    <button class="button quiet" id="leave-host" type="button">Cerrar sala</button>
   </div>
   <label id="share-fallback" class="share-field" hidden>Enlace para alumnos
@@ -89,7 +93,7 @@
   <p id="teacher-message" class="message" role="status"></p>
   <div id="winner" class="race-winner" role="status" hidden></div>
   <p id="empty-lanes" class="waiting-note">Comparte el código de sala. Las pistas aparecerán al unirse los participantes.</p>
-  <ul id="lanes" class="lanes" aria-label="Progreso de los participantes"></ul>
+  <ol id="lanes" class="lanes" aria-label="Progreso de los participantes"></ol>
  </section>
 
  <section id="student" class="panel student-panel" aria-labelledby="student-title" hidden>
@@ -121,6 +125,25 @@
   <p id="student-message" class="message" role="status"></p>
  </section>
 </main>
+
+<dialog id="race-history" class="race-history" aria-labelledby="history-title">
+ <h2 id="history-title">Clasificación e historial</h2>
+ <p class="history-note">Cada acierto suma 1.000 puntos y hasta 30 más por rapidez. Las rondas se guardan en este navegador.</p>
+ <label class="share-field" id="history-picker">Carrera guardada
+  <select id="history-race"></select>
+ </label>
+ <p class="history-note" id="history-empty" hidden>Todavía no hay carreras guardadas.</p>
+ <div class="history-table" id="history-table" tabindex="0" role="region" aria-label="Clasificación por puntos" hidden>
+  <table>
+   <thead><tr><th scope="col">Puesto</th><th scope="col">Participante</th><th scope="col">Aciertos</th><th scope="col">Puntos</th><th scope="col">Tiempo medio</th></tr></thead>
+   <tbody id="history-players"></tbody>
+  </table>
+ </div>
+ <div class="dialog-actions">
+  <button class="button quiet" id="history-close" type="button">Cerrar</button>
+  <button class="button primary" id="history-download" type="button" disabled>Descargar CSV</button>
+ </div>
+</dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
  <form id="settings-form">

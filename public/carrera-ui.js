@@ -4,6 +4,14 @@
  const settingsForm=$('settings-form');
  const settingsDialog=$('settings');
  const storageKey='mad-carrera-cerebros';
+ const historyPrefix=storageKey+'-resultado-';
+ const currentResults=new Map();
+ const historyDialog=$('race-history');
+ const historySelect=$('history-race');
+ const formatPoints=new Intl.NumberFormat('es-ES');
+ const formatTime=new Intl.NumberFormat('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
+ const formatDate=new Intl.DateTimeFormat('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Madrid'});
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const audio=window.MADGameAudio?.mount($('sound'));
  const avatars=window.MADGameAvatars;
  const chosenAvatar=avatars.picker($('avatars'));
@@ -95,26 +103,133 @@
   item.innerHTML='<div class="lane-label"><span class="lane-name"></span><span class="lane-detail"></span></div>'+
    '<div class="track" role="progressbar" aria-valuemin="0"><div class="track-line">'+
    '<span class="track-fill" aria-hidden="true"></span><span class="runner game-avatar" aria-hidden="true"></span></div></div>'+
-   '<span class="lane-progress" aria-hidden="true"></span>';
+   '<div class="lane-progress"><span class="lane-correct" aria-hidden="true"></span>'+
+   '<span class="lane-score"></span></div>';
   return item;
  }
 
- function updateLane(item,{id,name,avatar,correct,place,left,connected},length){
+ function updateLane(item,{id,name,avatar,correct,score,place,left,connected},length){
   item.style.setProperty('--lane',`hsl(${Math.round(id*137.508)%360} 81% 69%)`);
   item.style.setProperty('--steps',String(length));
   item.style.setProperty('--position',(correct*100/length)+'%');
   item.querySelector('.lane-name').textContent=name;
   avatars.paint(item.querySelector('.runner'),avatar);
   item.querySelector('.lane-detail').textContent=place?`${place}.º en la meta`:left?'Ha salido':connected?'':'Sin conexión';
-  item.querySelector('.lane-progress').textContent=correct+' / '+length;
+  item.querySelector('.lane-correct').textContent=correct+' / '+length;
+  item.querySelector('.lane-score').textContent=formatPoints.format(score??0)+' puntos';
   const track=item.querySelector('.track');
   track.setAttribute('aria-label','Aciertos de '+name);
   track.setAttribute('aria-valuemax',length);
   track.setAttribute('aria-valuenow',correct);
  }
 
+ function readHistory(){
+  const records=new Map(currentResults);
+  try{
+   for(const key of Object.keys(localStorage)){
+    if(!key.startsWith(historyPrefix))continue;
+    try{
+     const result=JSON.parse(localStorage.getItem(key));
+     if(result?.id&&Number.isFinite(result.finishedAt)&&Array.isArray(result.ranking))records.set(result.id,result);
+    }catch{}
+   }
+  }catch{}
+  return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
+ }
+
+ function saveResult(result){
+  if(!result||currentResults.has(result.id))return;
+  currentResults.set(result.id,result);
+  try{localStorage.setItem(historyPrefix+result.id,JSON.stringify(result));}
+  catch{message('teacher-message','No se pudo guardar en el navegador. Descarga el CSV para conservar esta clasificación.','error');}
+  if(historyDialog.open)renderHistory(result.id);
+ }
+
+ function renderRanking(result){
+  $('history-table').hidden=!result?.ranking.length;
+  $('history-download').disabled=!result?.ranking.length;
+  const rows=(result?.ranking??[]).map(player=>{
+   const row=document.createElement('tr');
+   const cells=[player.rank,player.name,player.correct+' / '+result.length,
+    formatPoints.format(player.score),player.averageMs===null?'—':formatTime.format(player.averageMs/1000)+' s'];
+   for(const text of cells){
+    const cell=document.createElement('td');
+    cell.textContent=text;
+    row.append(cell);
+   }
+   return row;
+  });
+  $('history-players').replaceChildren(...rows);
+ }
+
+ function renderHistory(selectedId=historySelect.value){
+  const history=readHistory();
+  $('history-picker').hidden=!history.length;
+  $('history-empty').hidden=history.length>0;
+  historySelect.replaceChildren(...history.map(result=>
+   new Option(formatDate.format(result.finishedAt)+' · Sala '+result.code+' · Ronda '+result.round+' · '+levels[result.level],result.id)
+  ));
+  const selected=history.find(result=>result.id===selectedId)??history[0];
+  historySelect.value=selected?.id??'';
+  renderRanking(selected);
+ }
+
+ function openHistory(){
+  renderHistory(state?.result?.id);
+  historyDialog.showModal();
+ }
+ $('history-entry').addEventListener('click',openHistory);
+ $('history-host').addEventListener('click',openHistory);
+ $('history-close').addEventListener('click',()=>historyDialog.close());
+ historySelect.addEventListener('change',()=>renderRanking(readHistory().find(result=>result.id===historySelect.value)));
+ window.addEventListener('storage',event=>{
+  if(historyDialog.open&&event.key?.startsWith(historyPrefix))renderHistory();
+ });
+
+ function csvCell(value){
+  const text=String(value??'');
+  return '"'+text.replace(/"/g,'""')+'"';
+ }
+
+ $('history-download').addEventListener('click',()=>{
+  const result=readHistory().find(entry=>entry.id===historySelect.value);
+  if(!result)return;
+  const rows=[['Sala','Ronda','Fecha','Nivel','Puesto','Participante','Aciertos','Preguntas','Puntos','Tiempo medio (s)']];
+  for(const player of result.ranking){
+   const safeName=/^[=+@-]/.test(player.name)?"'"+player.name:player.name;
+   rows.push([result.code,result.round,formatDate.format(result.finishedAt),levels[result.level],player.rank,safeName,
+    player.correct,result.length,player.score,player.averageMs===null?'':formatTime.format(player.averageMs/1000)]);
+  }
+  const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='carrera-'+result.code+'-ronda-'+result.round+'.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+
+ function reorderLanes(list,items){
+  if(items.every((item,index)=>item===list.children[index]))return;
+  const before=reducedMotion.matches?null:new Map(Array.from(list.children,item=>[item,item.getBoundingClientRect().top]));
+  items.forEach((item,index)=>{
+   const at=list.children[index];
+   if(at!==item)list.insertBefore(item,at??null);
+  });
+  if(!before)return;
+  for(const item of items)for(const animation of item.getAnimations())animation.cancel();
+  for(const item of items){
+   const oldTop=before.get(item);
+   if(oldTop===undefined)continue;
+   const movement=oldTop-item.getBoundingClientRect().top;
+   if(movement)item.animate([{transform:'translateY('+movement+'px)'},{transform:'translateY(0)'}],{duration:270,easing:'ease-out'});
+  }
+ }
+
  function renderTeacher(){
-  const {phase,code,players,level,length,round,winner}=state;
+  const {phase,code,players,level,length,round,winner,result}=state;
   $('teacher-code').textContent=code;
   const phaseLabel=phase==='lobby'?'Esperando la salida':phase==='running'?'En carrera':'Carrera finalizada';
   const count=players.filter(player=>player.connected).length;
@@ -123,26 +238,32 @@
   $('start').hidden=phase!=='lobby';
   $('finish').hidden=phase!=='running';
   $('again').hidden=phase!=='finished';
-  $('winner').hidden=!winner;
-  $('winner').textContent=winner?'🏁 '+winner+' ha llegado primero a la meta.':'';
+  const leader=result?.ranking[0];
+  $('winner').hidden=phase==='finished'?!leader?.score:!winner;
+  $('winner').textContent=phase==='finished'&&leader?.score
+   ?'🏆 '+leader.name+' encabeza la clasificación con '+formatPoints.format(leader.score)+' puntos.'
+   :winner?'🏁 '+winner+' ha llegado primero a la meta.':'';
+  $('history-host').textContent=phase==='finished'?'Ver clasificación e historial':'Historial de carreras';
+  saveResult(result);
   const currentIds=new Set(players.map(player=>player.id));
   for(const [id,item] of lanes){
    if(!currentIds.has(id)){item.remove();lanes.delete(id);}
   }
-  for(const player of players){
+  const items=players.map(player=>{
    let item=lanes.get(player.id);
    if(!item){
     item=makeLane('li');
     lanes.set(player.id,item);
-    $('lanes').append(item);
    }
    updateLane(item,player,length);
-  }
+   return item;
+  });
+  reorderLanes($('lanes'),items);
  }
 
  function celebrate(){
   audio?.play('victory');
-  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(reducedMotion.matches)return;
   const confetti=document.createElement('div');
   confetti.className='race-confetti';
   confetti.setAttribute('aria-hidden','true');
@@ -172,7 +293,7 @@
   const list=$('podium-places');
   list.dataset.count=ranking.length;
   list.replaceChildren();
-  for(const {place,name,avatar} of ranking){
+  for(const {place,name,avatar,score} of ranking){
    const item=document.createElement('li');
    item.dataset.place=place;
    const medal=document.createElement('span');
@@ -188,6 +309,12 @@
    portrait.className='podium-portrait';
    portrait.append(avatars.badge(avatar),medal);
    item.append(portrait,player,rank);
+   if(Number.isFinite(score)){
+    const points=document.createElement('span');
+    points.className='podium-score';
+    points.textContent=formatPoints.format(score)+' puntos';
+    item.append(points);
+   }
    list.append(item);
   }
   $('podium-empty').hidden=ranking.length>0;
@@ -199,13 +326,13 @@
  }
 
  function renderStudent(){
-  const {phase,code,id,name,avatar,correct,length,place,question,round,winner}=state;
+  const {phase,code,id,name,avatar,correct,length,place,question,round,score,rank}=state;
   $('student-name').replaceChildren(avatars.badge(avatar),name+' · Sala '+code);
   if(!studentLane){
    studentLane=makeLane('div');
    $('student-track').append(studentLane);
   }
-  updateLane(studentLane,{id,name,avatar,correct,place,connected:true},length);
+  updateLane(studentLane,{id,name,avatar,correct,score,place,connected:true},length);
   const showQuestion=phase==='running'&&!!question;
   $('student-task').hidden=!showQuestion;
   if(showQuestion){
@@ -222,8 +349,8 @@
   }
   $('student-stage').textContent=phase==='lobby'
    ?'Ya estás en la sala. Espera a que el profesor dé la salida.'
-   :place?(place===1?'¡Has ganado la carrera!':`¡Meta alcanzada! Has llegado en ${place}.ª posición.`)
-   :phase==='finished'?(winner?'Carrera finalizada. Ha ganado '+winner+'.':'El profesor ha finalizado la carrera.'):'';
+   :phase==='finished'?(rank?`Has quedado en el puesto ${rank} con ${formatPoints.format(score)} puntos.`:'Carrera finalizada.')
+   :place?`¡Meta alcanzada! Has llegado en ${place}.ª posición.`:'';
  }
 
  function render(animate=false){

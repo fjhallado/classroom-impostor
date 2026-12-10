@@ -252,3 +252,18 @@ dialog legend {font-weight:700;padding:0 5px}
 .podium-portrait .podium-medal {
  position:absolute;inset:auto -.13rem -.12rem auto;font-size:clamp(1.05rem,3vw,1.4rem);line-height:1
 }
+.lane-progress {display:grid;gap:2px;justify-items:end}
+.lane-score,.podium-score {color:var(--gold);font-size:.77rem;font-weight:720}
+.history-actions {display:flex;flex-wrap:wrap;gap:8px}
+dialog.race-history {width:min(700px,calc(100vw - 26px))}
+.race-history h2 {margin-bottom:8px}
+.history-note {color:var(--muted);line-height:1.55}
+#history-picker {max-width:none;margin:13px 0}
+.history-table {margin-top:13px;overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.history-table table {width:100%;border-collapse:collapse;text-align:left;font-size:.88rem}
+.history-table th,.history-table td {padding:8px 10px;border-bottom:1px solid var(--line)}
+.history-table th {color:#bfe4ff;background:#152947}
+.history-table td:not(:nth-child(2)) {font-variant-numeric:tabular-nums;white-space:nowrap}
+.history-table td:nth-child(2) {min-width:105px;overflow-wrap:anywhere}
+.history-table td:nth-child(4) {font-weight:770;color:var(--gold)}
+.history-table tbody tr:last-child td {border-bottom:0}

@@ -1,6 +1,7 @@
 'use strict';
 
-const {randomInt,randomBytes}=require('node:crypto');
+const {randomInt,randomBytes,randomUUID}=require('node:crypto');
+const {performance}=require('node:perf_hooks');
 const {normalize:normalizeAvatar}=require('./public/avatares-juegos');
 const {topicNames,buildQuestions,checkAnswer}=require('./carrera-preguntas');
 
@@ -8,6 +9,12 @@ const MAX_ROOMS=80;
 const MAX_PLAYERS=50;
 const ROOM_TTL=2*60*60*1000;
 const RETRY_DELAY=750;
+const BASE_SCORE=1000;
+const MAX_SPEED_BONUS=30;
+const SPEED_WINDOW=15000;
+const alphabetical=new Intl.Collator('es',{sensitivity:'base',numeric:true});
+
+const byName=(a,b)=>alphabetical.compare(a.name,b.name)||a.id-b.id;
 
 function settings(data){
  const topics=Array.isArray(data.topics)?[...new Set(data.topics.filter(topic=>topicNames.includes(topic)))]:[];
@@ -23,23 +30,26 @@ module.exports=function registerRace(io){
  const emit=(id,event,value)=>{if(id)namespace.to(id).emit(event,value);};
 
  function base(room){
-  const podium=room.phase==='finished'?[...room.players.values()]
-   .filter(player=>player.place&&player.place<=3)
-   .sort((a,b)=>a.place-b.place).map(({place,name,id,avatar})=>({place,name,id,avatar})):[];
+  const podium=room.result?.ranking.filter(player=>player.correct>0).slice(0,3)
+   .map(({rank,name,id,avatar,score})=>({place:rank,name,id,avatar,score}))??[];
   return {code:room.code,phase:room.phase,round:room.round,...room.config,winner:room.winner,podium};
  }
 
  function hostState(room){
-  const players=[...room.players.values()].map(({id,name,avatar,sid,correct,place,left})=>({
-   id,name,avatar,connected:!!sid,correct,place,left
-  }));
-  emit(room.hostId,'state',{...base(room),role:'host',players});
+  const players=[...room.players.values()].sort((a,b)=>b.correct-a.correct||byName(a,b))
+   .map(({id,name,avatar,sid,correct,score,place,left})=>({
+    id,name,avatar,connected:!!sid,correct,score,place,left
+   }));
+  emit(room.hostId,'state',{...base(room),role:'host',players,result:room.result});
  }
 
  function playerState(room,player){
-  const question=room.phase==='running'?room.questions[player.correct]:null;
+  if(!player.sid)return;
+  const question=room.phase==='running'&&!player.left?room.questions[player.correct]:null;
+  if(question)player.questionStartedAt??=performance.now();
   emit(player.sid,'state',{
-   ...base(room),role:'player',id:player.id,name:player.name,avatar:player.avatar,correct:player.correct,place:player.place,
+   ...base(room),role:'player',id:player.id,name:player.name,avatar:player.avatar,correct:player.correct,
+   place:player.place,score:player.score,rank:room.result?.ranking.find(entry=>entry.id===player.id)?.rank??null,
    question:question?{text:question.text,kind:question.kind}:null
   });
  }
@@ -49,9 +59,23 @@ module.exports=function registerRace(io){
   for(const player of room.players.values())playerState(room,player);
  }
 
+ function finish(room){
+  const ranking=[...room.players.values()].sort((a,b)=>
+   b.score-a.score||a.responseTime-b.responseTime||byName(a,b)
+  ).map(({id,name,avatar,correct,score,responseTime},index)=>({
+   id,name,avatar,correct,score,rank:index+1,averageMs:correct?Math.round(responseTime/correct):null
+  }));
+  room.phase='finished';
+  room.touched=Date.now();
+  room.result={
+   id:randomUUID(),code:room.code,round:room.round,finishedAt:room.touched,
+   level:room.config.level,length:room.config.length,ranking
+  };
+ }
+
  function finishIfDone(room){
   if(room.phase==='running'&&[...room.players.values()].every(player=>player.left||player.place)){
-   room.phase='finished';
+   finish(room);
    return true;
   }
   return false;
@@ -115,7 +139,7 @@ module.exports=function registerRace(io){
    do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
    const key=token();
    const room={code,key,config,hostId:null,players:new Map(),id:0,round:1,phase:'lobby',
-    questions:[],finishers:0,winner:null,touched:Date.now()};
+    questions:[],finishers:0,winner:null,result:null,touched:Date.now()};
    rooms.set(code,room);
    bind(room,key,true);
    send(room);
@@ -133,7 +157,7 @@ module.exports=function registerRace(io){
     throw Error('Ese nombre ya está en la sala. Elige otro.');
    }
    const key=token();
-   const player={id:++room.id,name,avatar:normalizeAvatar(data.avatar),sid:null,correct:0,place:null,left:false,retryAt:0};
+   const player={id:++room.id,name,avatar:normalizeAvatar(data.avatar),sid:null,correct:0,score:0,responseTime:0,questionStartedAt:null,place:null,left:false,retryAt:0};
    room.players.set(key,player);
    room.touched=Date.now();
    bind(room,key,false);
@@ -179,6 +203,11 @@ module.exports=function registerRace(io){
     player.retryAt=Date.now()+RETRY_DELAY;
     return {correct:false,retryAfter:RETRY_DELAY};
    }
+   const elapsed=Math.max(0,performance.now()-player.questionStartedAt);
+   const bonus=Math.round(MAX_SPEED_BONUS*Math.max(0,1-elapsed/SPEED_WINDOW));
+   player.score+=BASE_SCORE+bonus;
+   player.responseTime+=elapsed;
+   player.questionStartedAt=null;
    player.correct++;
    if(player.correct===room.config.length){
     player.place=++room.finishers;
@@ -195,8 +224,7 @@ module.exports=function registerRace(io){
   on('finish',()=>{
    const {room}=authorized(true);
    if(room.phase!=='running')throw Error('No hay una carrera en curso.');
-   room.phase='finished';
-   room.touched=Date.now();
+   finish(room);
    send(room);
   });
 
@@ -206,16 +234,22 @@ module.exports=function registerRace(io){
    const config=settings(data);
    for(const [key,player] of room.players){
     if(player.left||!player.sid)room.players.delete(key);
-    else Object.assign(player,{correct:0,place:null,retryAt:0});
+    else Object.assign(player,{correct:0,score:0,responseTime:0,questionStartedAt:null,place:null,retryAt:0});
    }
-   Object.assign(room,{config,phase:'lobby',questions:[],finishers:0,winner:null,touched:Date.now()});
+   Object.assign(room,{config,phase:'lobby',questions:[],finishers:0,winner:null,result:null,touched:Date.now()});
    room.round++;
    send(room);
   });
 
   on('leave',()=>{
    const {room,host,player}=authorized();
-   if(host)endRoom(room,'El profesor ha cerrado la sala.');
+   if(host){
+    if(room.phase==='running'){
+     finish(room);
+     hostState(room);
+    }
+    endRoom(room,'El profesor ha cerrado la sala.');
+   }
    else{
     if(room.phase==='lobby')room.players.delete(socket.data.raceKey);
     else Object.assign(player,{sid:null,left:true});
